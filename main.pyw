@@ -426,27 +426,27 @@ def write_variables_inc(
 
     # Push the new values into the running skin WITHOUT a full !Refresh:
     # a refresh recreates the skin window, which pops it above other windows
-    # on every 60s tick. !SetVariable + !Update changes the data in place.
+    # on every 60s tick. !SetVariable + !UpdateMeasure/!UpdateMeter changes
+    # the data in place. (!Update alone would NOT work here: it does not
+    # override UpdateDivider, and the skin's measures/meters use -1.)
     if os.path.exists(RAINMETER_EXE):
-        for name, value in variables:
+
+        def bang(*args):
             try:
                 subprocess.run(
-                    [RAINMETER_EXE, "!SetVariable", name, value, "SLTMonitor"],
+                    [RAINMETER_EXE, *args],
                     timeout=5,
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,
                 )
             except Exception:
-                logger.error(f"Could not push variable {name} to Rainmeter.")
-        try:
-            subprocess.run(
-                [RAINMETER_EXE, "!Update", "SLTMonitor"],
-                timeout=5,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-            )
-        except Exception:
-            pass
+                logger.error(f"Rainmeter bang failed: {args}")
+
+        for name, value in variables:
+            bang("!SetVariable", name, value, "SLTMonitor")
+        bang("!UpdateMeasure", "*", "SLTMonitor")
+        bang("!UpdateMeter", "*", "SLTMonitor")
+        bang("!Redraw", "SLTMonitor")
 
 
 # ------------------------------------------------------------------------------
