@@ -399,18 +399,19 @@ def write_variables_inc(
     status = data.get("status", "NORMAL")
     slt_used = data.get("slt_total_used", "0.0 GB")
 
-    lines = [
-        "[Variables]",
-        f"PackageName={sanitize_inc(data.get('package_name', 'UNLIMITED HOME'))}",
-        f"SLTTotalUsed={sanitize_inc(slt_used)}",
-        f"LaptopUsed={sanitize_inc(laptop_used)}",
-        f"Status={sanitize_inc(status)}",
-        f"Unit={sanitize_inc(data.get('unit', 'GB'))}",
-        f"SLTUpdatedAt={sanitize_inc(slt_updated_at)}",
-        f"UpdatedAt={sanitize_inc(slt_updated_at)}",
-        f"LocalUpdatedAt={sanitize_inc(local_updated_at)}",
-        f"FetchStatus={sanitize_inc(fetch_status)}",
+    variables = [
+        ("PackageName", sanitize_inc(data.get("package_name", "UNLIMITED HOME"))),
+        ("SLTTotalUsed", sanitize_inc(slt_used)),
+        ("LaptopUsed", sanitize_inc(laptop_used)),
+        ("Status", sanitize_inc(status)),
+        ("Unit", sanitize_inc(data.get("unit", "GB"))),
+        ("SLTUpdatedAt", sanitize_inc(slt_updated_at)),
+        ("UpdatedAt", sanitize_inc(slt_updated_at)),
+        ("LocalUpdatedAt", sanitize_inc(local_updated_at)),
+        ("FetchStatus", sanitize_inc(fetch_status)),
     ]
+
+    lines = ["[Variables]"] + [f"{name}={value}" for name, value in variables]
 
     content = "\n".join(lines) + "\n"
 
@@ -423,17 +424,29 @@ def write_variables_inc(
     except Exception as e:
         logger.error(f"Could not write {SKIN_INC}: {e}")
 
-    # Nudge Rainmeter to reload variables immediately
-    try:
-        if os.path.exists(RAINMETER_EXE):
+    # Push the new values into the running skin WITHOUT a full !Refresh:
+    # a refresh recreates the skin window, which pops it above other windows
+    # on every 60s tick. !SetVariable + !Update changes the data in place.
+    if os.path.exists(RAINMETER_EXE):
+        for name, value in variables:
+            try:
+                subprocess.run(
+                    [RAINMETER_EXE, "!SetVariable", name, value, "SLTMonitor"],
+                    timeout=5,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+            except Exception:
+                logger.error(f"Could not push variable {name} to Rainmeter.")
+        try:
             subprocess.run(
-                [RAINMETER_EXE, "!Refresh", "SLTMonitor"],
+                [RAINMETER_EXE, "!Update", "SLTMonitor"],
                 timeout=5,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
             )
-    except Exception:
-        pass
+        except Exception:
+            pass
 
 
 # ------------------------------------------------------------------------------
